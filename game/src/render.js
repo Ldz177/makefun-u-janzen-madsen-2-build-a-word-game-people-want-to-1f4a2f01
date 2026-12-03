@@ -46,6 +46,7 @@ function renderCurrentWord(game) {
     tile.textContent = ch || '·';
     tile.classList.toggle('empty', ch === '');
     tile.classList.toggle('gold', ch === game.goldLetter);
+    tile.classList.toggle('hint', game.hintShown && ch !== '');
     row.appendChild(tile);
   }
 }
@@ -102,6 +103,8 @@ function renderPlay(game) {
   $('seed-letter').textContent = game.seedLetter;
   renderCurrentWord(game);
   renderHistory(game);
+  $('hint-count').textContent = `(${game.hintsLeft})`;
+  $('hint-key').disabled = game.hintsLeft <= 0;
   const message = $('feedback');
   message.textContent = game.message;
   message.className = `feedback ${game.messageKind}`;
@@ -125,7 +128,7 @@ function renderOver(game) {
     nextButton.textContent = 'NEXT ROUND →';
   } else if (game.strikes >= 3) {
     title.textContent = '✕ THREE STRIKES — ROUND LOST';
-    detail.textContent = `Three bad words in a row. Score ${game.totalScore} · round ${game.round} of ${ROUND_COUNT}. The chain is unforgiving — try again!`;
+    detail.textContent = `Three bad words. Score ${game.totalScore} · round ${game.round} of ${ROUND_COUNT}. The chain is unforgiving — try again!`;
     nextButton.textContent = '↻ TRY AGAIN';
   } else {
     title.textContent = '⏱ TIME UP — ROUND LOST';
@@ -144,6 +147,9 @@ function renderOver(game) {
 export function renderGame(game) {
   if (game.screen === 'title') {
     showPanel('title');
+    $('start-button').textContent = game.inRound
+      ? `▶ RESUME ROUND ${game.round}`
+      : `▶ START ROUND ${game.round}`;
     $('status').textContent = 'Word Chain Rush. How to play: every word must start with the last letter of the previous word.';
   } else if (game.screen === 'play') {
     showPanel('play');

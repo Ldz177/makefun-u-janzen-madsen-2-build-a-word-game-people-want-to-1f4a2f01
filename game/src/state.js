@@ -13,7 +13,7 @@ import {
   ROUND_SECONDS,
   ROUND_TARGETS,
 } from './config.js';
-import { isKnownWord } from './words.js';
+import { isKnownWord, wordsStartingWith } from './words.js';
 import { makeRandom, pickOne } from './random.js';
 
 /** The three screens the game shows. */
@@ -50,6 +50,9 @@ export function createGame(seed) {
     roundWon: false,
     roundsWon: 0,
     wordsTotal: 0,
+    hintsLeft: 3,
+    hintShown: false,
+    inRound: false,
   };
 }
 
@@ -69,6 +72,9 @@ export function startRound(game, seedLetter) {
   game.message = `Round ${game.round}: start with ${seedLetter} — gold letter ${game.goldLetter} pays +${GOLD_LETTER_BONUS}!`;
   game.messageKind = 'info';
   game.roundWon = false;
+  game.hintsLeft = 3;
+  game.hintShown = false;
+  game.inRound = true;
   game.screen = SCREEN_PLAY;
 }
 
@@ -80,6 +86,7 @@ export function startGame(game) {
   game.roundsWon = 0;
   game.wordsTotal = 0;
   game.bestStreak = 0;
+  game.inRound = false;
   // The seed letter comes from common letters only: a Q or X start would strand
   // a player with almost no opening words.
   startRound(game, pickOne(random, 'AEBCDGHLMNPRST'));
@@ -150,6 +157,7 @@ export function submitWord(game, rawWord) {
     if (game.strikes >= MAX_STRIKES) {
       game.screen = SCREEN_OVER;
       game.roundWon = false;
+      game.inRound = false;
     }
     return { accepted: false, reason };
   }
@@ -171,6 +179,7 @@ export function submitWord(game, rawWord) {
     game.roundWon = true;
     game.roundsWon += 1;
     game.screen = SCREEN_OVER;
+    game.inRound = false;
   }
   return { accepted: true, points, word: word.toUpperCase() };
 }
@@ -179,8 +188,19 @@ export function submitWord(game, rawWord) {
 export function nextRound(game) {
   game.round += 1;
   const lastWord = game.wordsPlayed[game.wordsPlayed.length - 1];
-  const seedLetter = lastWord ? lastWord.word[lastWord.word.length - 1] : game.requiredLetter;
+  let seedLetter = lastWord ? lastWord.word[lastWord.word.length - 1] : game.requiredLetter;
+  // A chained letter with almost no words would strand the player: re-seed
+  // from the common letters instead and say so in the round message.
+  let reseeded = false;
+  if (wordsStartingWith(seedLetter).length < 10) {
+    const random = makeRandom(game.seed * 1000 + game.round * 31 + 7);
+    seedLetter = pickOne(random, 'AEBCDGHLMNPRST');
+    reseeded = true;
+  }
   startRound(game, seedLetter);
+  if (reseeded) {
+    game.message += ' (Chained letter was too thin — fresh common start.)';
+  }
 }
 
 /** One second of clock. Returns true when time just ran out. */
@@ -191,6 +211,7 @@ export function tickClock(game) {
     game.secondsLeft = 0;
     game.screen = SCREEN_OVER;
     game.roundWon = false;
+    game.inRound = false;
     return true;
   }
   return false;

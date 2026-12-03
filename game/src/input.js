@@ -3,7 +3,13 @@
 
 import { MAX_WORD_LENGTH } from './config.js';
 import { SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE, canAdvance, nextRound, startGame, submitWord } from './state.js';
+import { wordsStartingWith } from './words.js';
 import { soundBad, soundGood, soundLose, soundWin, toggleMute, unlockSound } from './sound.js';
+
+/** Keep the mute button's label in step with the real muted state. */
+function updateMuteLabel(muted) {
+  document.getElementById('mute-button').textContent = muted ? '🔇 SOUND OFF' : '🔊 SOUND ON';
+}
 
 /**
  * Wire up the page's input. `game` is the state, `rerender` repaints after each action.
@@ -16,6 +22,7 @@ export function bindInput(game, rerender) {
     if (game.screen !== SCREEN_PLAY) return;
     if (game.current.length >= MAX_WORD_LENGTH) return;
     game.current += letter.toLowerCase();
+    game.hintShown = false;
     game.message = '';
     rerender();
   }
@@ -23,12 +30,14 @@ export function bindInput(game, rerender) {
   function backspace() {
     if (game.screen !== SCREEN_PLAY) return;
     game.current = game.current.slice(0, -1);
+    game.hintShown = false;
     rerender();
   }
 
   function clearWord() {
     if (game.screen !== SCREEN_PLAY) return;
     game.current = '';
+    game.hintShown = false;
     rerender();
   }
 
@@ -36,6 +45,7 @@ export function bindInput(game, rerender) {
     if (game.screen !== SCREEN_PLAY) return;
     const word = game.current;
     if (word.length === 0) return;
+    game.hintShown = false;
     const outcome = submitWord(game, word);
     if (outcome.accepted) {
       soundGood();
@@ -58,10 +68,46 @@ export function bindInput(game, rerender) {
     rerender();
   }
 
+  /**
+   * Spend one hint (3 per round): suggest a legal next word as a ghost
+   * suggestion in the tiles. The player still has to press PLAY to play it.
+   */
+  function hint() {
+    if (game.screen !== SCREEN_PLAY) return;
+    if (game.hintsLeft <= 0) {
+      game.message = 'No hints left this round.';
+      game.messageKind = 'bad';
+      rerender();
+      return;
+    }
+    const candidates = wordsStartingWith(game.requiredLetter)
+      .filter((word) => !game.usedWords.has(word));
+    if (candidates.length === 0) {
+      game.message = 'No word exists for that letter — the chain is stuck.';
+      game.messageKind = 'bad';
+      rerender();
+      return;
+    }
+    const gold = game.goldLetter.toLowerCase();
+    const pick = candidates.find((word) => word.includes(gold)) ?? candidates[0];
+    game.hintsLeft -= 1;
+    game.current = pick;
+    game.hintShown = true;
+    game.message = `Hint: try ${pick.toUpperCase()} — press PLAY to play it. (${game.hintsLeft} hints left)`;
+    game.messageKind = 'info';
+    rerender();
+  }
+
   function start() {
     unlockSound();
     if (game.screen === SCREEN_TITLE) {
-      startGame(game);
+      // A round in progress is only paused on the title screen: resume it
+      // instead of starting over.
+      if (game.inRound) {
+        game.screen = SCREEN_PLAY;
+      } else {
+        startGame(game);
+      }
       rerender();
     }
   }
@@ -83,7 +129,12 @@ export function bindInput(game, rerender) {
       }
       return;
     }
-    if (/^[a-zA-Z]$/.test(event.key)) {
+    // Shift+M mutes: plain M must keep typing the letter M (common in words —
+    // the first play-test showed M-as-mute swallowing the M in MACHINE), so
+    // the mute shortcut needs the Shift modifier to avoid eating the letter.
+    if ((event.key === 'm' || event.key === 'M') && event.shiftKey) {
+      updateMuteLabel(toggleMute());
+    } else if (/^[a-zA-Z]$/.test(event.key)) {
       event.preventDefault();
       typeLetter(event.key.toUpperCase());
     } else if (event.key === 'Backspace') {
@@ -95,8 +146,6 @@ export function bindInput(game, rerender) {
     } else if (event.key === 'Escape') {
       event.preventDefault();
       clearWord();
-    } else if (event.key === 'm' || event.key === 'M') {
-      toggleMute();
     }
   });
 
@@ -104,9 +153,9 @@ export function bindInput(game, rerender) {
   document.getElementById('next-button').addEventListener('click', advance);
   document.getElementById('mute-button').addEventListener('click', () => {
     unlockSound();
-    const muted = toggleMute();
-    document.getElementById('mute-button').textContent = muted ? '🔇 SOUND OFF' : '🔊 SOUND ON';
+    updateMuteLabel(toggleMute());
   });
+  document.getElementById('hint-key').addEventListener('click', hint);
   document.getElementById('howto-button').addEventListener('click', () => {
     if (game.screen === SCREEN_PLAY) {
       game.screen = SCREEN_TITLE;
@@ -114,5 +163,5 @@ export function bindInput(game, rerender) {
     }
   });
 
-  return { typeLetter, backspace, clearWord, submit, advance, start, current };
+  return { typeLetter, backspace, clearWord, submit, advance, start, hint, current };
 }

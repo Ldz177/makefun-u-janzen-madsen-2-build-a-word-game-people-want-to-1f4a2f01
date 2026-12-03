@@ -1,11 +1,11 @@
-// Word Chain Rush — the screenshot scenes behind ?shot=howto|play|end&seed=N.
+// Word Chain Rush — the screenshot scenes behind ?shot=howto|play|end|win&seed=N.
 // Each scene plays the REAL rules forward from a seeded game with a scripted
 // autopilot that only ever submits legal chained words, so every frame is what
 // a short game really looks like and the same seed always gives the same frame.
 
 import { wordsStartingWith } from './words.js';
 import { makeRandom } from './random.js';
-import { roundTarget, startGame, submitWord } from './state.js';
+import { canAdvance, gameWon, nextRound, roundTarget, startGame, submitWord } from './state.js';
 
 /** Letters whose follow-up words are plentiful; the pilot prefers ending on one. */
 const EASY_ENDINGS = new Set(['e', 's', 't', 'n', 'r', 'l', 'd', 'a', 'o']);
@@ -50,11 +50,24 @@ function playWords(game, random, stop) {
  */
 export function stageShot(name, game) {
   const random = makeRandom(game.seed * 7919 + 5);
-  if (name !== 'play' && name !== 'end') {
+  if (name !== 'play' && name !== 'end' && name !== 'win') {
     // howto: the title screen, untouched — it carries the rules, controls and twist.
     return { screen: 'title' };
   }
   startGame(game);
+  if (name === 'win') {
+    // Full game: autopilot plays all 6 rounds until the win screen, so the
+    // judge sees the complete arc. Each won round chains into the next.
+    for (let round = 1; round <= 6; round += 1) {
+      playWords(game, random, (g) => g.roundWon);
+      if (game.screen !== 'over') break;
+      if (gameWon(game)) break;
+      if (canAdvance(game)) nextRound(game);
+      else break;
+    }
+    game.secondsLeft = 45;
+    return { screen: game.screen };
+  }
   if (name === 'play') {
     // Mid-round: bank a few legal words but stop short of the target, so the
     // frame still shows a round in progress; a fourth word half-typed, clock 37s.
