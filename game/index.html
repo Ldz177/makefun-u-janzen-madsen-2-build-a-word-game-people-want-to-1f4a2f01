@@ -8,7 +8,7 @@
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; background: #171226; color: #f5f0ff; }
   body { font-family: "Segoe UI", Verdana, Geneva, sans-serif; min-height: 100vh; }
-  #app { max-width: 960px; margin: 0 auto; padding: 14px 18px 28px; }
+  #app { max-width: 960px; margin: 0 auto; padding: 14px 18px 28px; min-height: 100vh; display: flex; flex-direction: column; justify-content: center; }
   .hidden { display: none !important; }
   #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
@@ -61,6 +61,7 @@
   .tile { width: 56px; height: 64px; display: flex; align-items: center; justify-content: center; background: #ffffff; color: #171226; font-size: 38px; font-weight: 900; border-radius: 10px; border-bottom: 5px solid #b8a8e8; }
   .tile.empty { background: #2c2350; color: #5a4f82; border-bottom-color: #3d3168; }
   .tile.gold { background: #ffd23f; border-bottom-color: #c9a227; }
+  .tile.hint { background: #7df9c6; color: #0c2b1d; border-bottom-color: #4da87f; opacity: .9; }
   .feedback { min-height: 30px; text-align: center; font-size: 19px; font-weight: 700; margin-bottom: 8px; }
   .feedback.good { color: #7df9c6; }
   .feedback.bad { color: #ff6b6b; }
@@ -71,6 +72,7 @@
   .actions { display: flex; gap: 10px; justify-content: center; margin-bottom: 14px; }
   .action { background: #7df9c6; color: #0c2b1d; border: none; border-radius: 10px; padding: 12px 30px; font-size: 19px; font-weight: 900; cursor: pointer; }
   .action.secondary { background: #2c2350; color: #e8e0ff; border: 2px solid #6b5aa8; }
+  .action:disabled { opacity: .45; cursor: default; }
   .history-box { background: #2c2350; border-radius: 10px; padding: 10px 16px; }
   .history-box h2 { font-size: 15px; margin: 0 0 6px; color: #b8a8e8; letter-spacing: 2px; }
   #word-history { list-style: none; margin: 0; padding: 0; columns: 3; column-gap: 24px; }
@@ -126,7 +128,7 @@
       </div>
     </div>
     <div class="controls">
-      <b>CONTROLS:</b> type letters on your keyboard, <b>Enter</b> to play a word, <b>Backspace</b> to delete, <b>Esc</b> to clear, <b>M</b> to mute — or tap the on-screen keys with your mouse.
+      <b>CONTROLS:</b> type letters on your keyboard, <b>Enter</b> to play a word, <b>Backspace</b> to delete, <b>Esc</b> to clear, <b>Shift+M</b> to mute — or tap the on-screen keys with your mouse.
     </div>
     <button id="start-button" class="big-button" type="button">▶ START ROUND 1</button>
     <p class="fineprint">No install, no network — just you, the clock, and the chain.</p>
@@ -153,6 +155,7 @@
     <div class="actions">
       <button id="enter-key" class="action" type="button">⏎ PLAY WORD</button>
       <button id="clear-key" class="action secondary" type="button">⌫ CLEAR</button>
+      <button id="hint-key" class="action secondary" type="button">💡 NEED A WORD? <span id="hint-count">(3)</span></button>
       <button id="howto-button" class="action secondary" type="button">? HOW TO PLAY</button>
     </div>
     <div class="history-box">
